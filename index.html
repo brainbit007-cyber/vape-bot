@@ -1,0 +1,188 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Vape Haven Auto Bot</title>
+    <style>
+        body{background:linear-gradient(-45deg,#00ff88,#ff00ff,#00ffff,#ff8800,#8800ff);background-size:400% 400%;animation:g 8s ease infinite;display:flex;flex-direction:column;align-items:center;justify-content:flex-start;min-height:100vh;margin:0;font-family:Arial;color:#fff;padding:10px;box-sizing:border-box}
+        @keyframes g{0%{background-position:0% 50%}50%{background-position:100% 50%}100%{background-position:0% 50%}}
+        .card{background:rgba(255,255,255,0.95);color:#000;border-radius:20px;padding:30px;max-width:420px;width:100%;box-shadow:0 10px 40px rgba(0,255,255,0.3);backdrop-filter:blur(15px);text-align:center}
+        h1{font-size:32px;color:#ff00ff;margin:0 0 10px}
+        .code{font-family:monospace;font-size:20px;background:#000;color:#00ff88;padding:15px;border-radius:12px;margin:20px 0;cursor:pointer;letter-spacing:1px}
+        button{padding:15px;font-size:16px;border:none;border-radius:12px;margin:8px 0;width:100%;font-weight:bold;cursor:pointer}
+        #loginBtn{background:#ff00ff;color:white}
+        #logoutBtn{background:#ff0066;color:white}
+        #startBot{background:#00ff88;color:black}
+        #stopBot{background:#ff8800;color:white}
+        select{padding:15px;border-radius:12px;width:100%;margin:10px 0}
+        .hidden{display:none}
+        .status{margin-top:15px;padding:12px;background:#fff;color:#000;border-radius:12px;font-weight:bold}
+        .log{margin-top:20px;max-height:250px;overflow-y:auto;background:rgba(0,0,0,0.1);padding:10px;border-radius:12px;font-size:13px;text-align:left;color:#000}
+        .toast{position:fixed;top:20px;left:50%;transform:translateX(-50%);padding:15px 30px;background:#00ff88;color:#000;border-radius:12px;box-shadow:0 8px 32px rgba(0,0,0,0.3);z-index:9999;animation:t 0.5s}
+        @keyframes t{from{transform:translateX(-50%) translateY(-100px);opacity:0}to{transform:translateX(-50%) translateY(0);opacity:1}}
+    </style>
+</head>
+<body>
+    <div class="card">
+        <h1>Vape Haven Auto Bot</h1>
+        <p>Login with brainbit007@gmail.com → Auto-reply 24/7</p>
+
+        <div id="loginSection">
+            <div id="loginBtn"></div>
+        </div>
+
+        <div id="appSection" class="hidden">
+            <button id="logoutBtn">Logout</button>
+            <div class="code" id="code">Loading...</div>
+            <div id="timer">Expires: 23:59:59</div>
+
+            <select id="flavor">
+                <option>Blueberry Ice</option>
+                <option>Mango Tango</option>
+                <option>Strawberry Burst</option>
+                <option>Lemon Zest</option>
+                <option>Cotton Candy Cloud</option>
+                <option>Pineapple Paradise</option>
+                <option>Watermelon Wave</option>
+                <option>Mint Chill</option>
+            </select>
+
+            <button id="startBot">Start Auto Reply Bot</button>
+            <button id="stopBot" class="hidden">Stop Bot</button>
+
+            <div class="status" id="status">Bot: OFF</div>
+            <div class="log" id="log">Ready...</div>
+        </div>
+    </div>
+
+    <script src="https://accounts.google.com/gsi/client" async defer></script>
+    <script src="https://cdn.jsdelivr.net/npm/@emailjs/browser@3/dist/email.min.js"></script>
+    <script>
+        emailjs.init("1kRex74YbykSFn1YQ");
+        const loginSection = document.getElementById('loginSection');
+        const appSection = document.getElementById('appSection');
+        const codeEl = document.getElementById('code');
+        const timerEl = document.getElementById('timer');
+        const flavorEl = document.getElementById('flavor');
+        const startBotBtn = document.getElementById('startBot');
+        const stopBotBtn = document.getElementById('stopBot');
+        const statusEl = document.getElementById('status');
+        const logEl = document.getElementById('log');
+
+        let currentUser = null;
+        let currentCode = null;
+        let botInterval = null;
+        let timer = null;
+        let accessToken = null;
+
+        function genCode() {
+            currentCode = {code: crypto.randomUUID(), expires: Date.now() + 24*60*60*1000};
+            localStorage.setItem('vapeCode', JSON.stringify(currentCode));
+            codeEl.textContent = currentCode.code;
+            startTimer();
+        }
+
+        function startTimer() {
+            clearInterval(timer);
+            timer = setInterval(() => {
+                const left = currentCode.expires - Date.now();
+                if (left <= 0) { timerEl.textContent = "EXPIRED"; genCode(); return; }
+                const h = String(Math.floor(left / 3600000)).padStart(2,'0');
+                const m = String(Math.floor((left % 3600000) / 60000)).padStart(2,'0');
+                const s = String(Math.floor((left % 60000) / 1000)).padStart(2,'0');
+                timerEl.textContent = `Expires: ${h}:${m}:${s}`;
+            }, 1000);
+        }
+
+        google.accounts.id.initialize({
+            client_id: 'YOUR_CLIENT_ID_HERE', // ← REPLACE THIS LINE WITH YOUR REAL CLIENT ID
+            callback: (resp) => {
+                accessToken = resp.credential;
+                const profile = JSON.parse(atob(resp.credential.split('.')[1]));
+                currentUser = profile;
+                loginSection.classList.add('hidden');
+                appSection.classList.remove('hidden');
+                toast(`Welcome ${profile.name.split(' ')[0]}`);
+                log("Logged in: " + profile.email);
+                const saved = localStorage.getItem('vapeCode');
+                if (saved && JSON.parse(saved).expires > Date.now()) {
+                    currentCode = JSON.parse(saved);
+                    codeEl.textContent = currentCode.code;
+                    startTimer();
+                } else genCode();
+            }
+        });
+        google.accounts.id.renderButton(document.getElementById("loginBtn"), { theme: "filled_blue", size: "large" });
+
+        document.getElementById('logoutBtn').onclick = () => {
+            google.accounts.id.disableAutoSelect();
+            accessToken = null; currentUser = null;
+            loginSection.classList.remove('hidden');
+            appSection.classList.add('hidden');
+            stopBot();
+            log("Logged out");
+        };
+
+        codeEl.onclick = () => { navigator.clipboard.writeText(currentCode.code); toast("Code copied!"); };
+
+        startBotBtn.onclick = () => {
+            startBotBtn.classList.add('hidden'); stopBotBtn.classList.remove('hidden');
+            statusEl.textContent = "Bot: RUNNING"; statusEl.style.background = "#00ff8830";
+            log("Bot started - checking every 15s"); checkEmails();
+        };
+
+        stopBotBtn.onclick = () => {
+            clearTimeout(botInterval); botInterval = null;
+            startBotBtn.classList.remove('hidden'); stopBotBtn.classList.add('hidden');
+            statusEl.textContent = "Bot: STOPPED"; statusEl.style.background = "#ff006630";
+            log("Bot stopped");
+        };
+
+        function checkEmails() {
+            if (!botInterval) return;
+            const q = 'subject:order after:' + Math.floor((Date.now()-300000)/1000);
+            fetch(`https://gmail.googleapis.com/gmail/v1/users/me/messages?q=${q}`, {
+                headers: { Authorization: 'Bearer ' + accessToken }
+            })
+            .then(r => r.json())
+            .then(d => { if (d.messages) d.messages.forEach(m => replyToEmail(m.id)); })
+            .finally(() => botInterval = setTimeout(checkEmails, 15000));
+        }
+
+        function replyToEmail(id) {
+            fetch(`https://gmail.googleapis.com/gmail/v1/users/me/messages/${id}`, {
+                headers: { Authorization: 'Bearer ' + accessToken }
+            })
+            .then(r => r.json())
+            .then(msg => {
+                const h = msg.payload.headers;
+                const from = h.find(x => x.name === 'From').value;
+                const subj = h.find(x => x.name === 'Subject').value;
+                if (subj.includes('[REPLIED]')) return;
+
+                emailjs.send("service_sbc5sq3", "template_mrdvxjc", {
+                    order_code: currentCode.code,
+                    flavor: flavorEl.value,
+                    timestamp: new Date().toLocaleString('en-US', { timeZone: 'Asia/Karachi' }),
+                    message: `Thank you! Code: ${currentCode.code}\nFlavor: ${flavorEl.value}\nValid 24h\nVape Haven`,
+                    title: `Re: ${subj} [REPLIED]`,
+                    email: from.match(/<(.*)>/)?.[1] || from,
+                    name: "Vape Bot"
+                }).then(() => { log(`Replied to ${from.split('<')[0]}`); toast("Auto replied!"); });
+            });
+        }
+
+        function toast(msg) {
+            const t = document.createElement('div'); t.className = 'toast'; t.textContent = msg;
+            document.body.appendChild(t); setTimeout(() => t.remove(), 3000);
+        }
+
+        function log(txt) {
+            const time = new Date().toLocaleTimeString('en-US', { timeZone: 'Asia/Karachi' });
+            logEl.innerHTML += `<div>[${time}] ${txt}</div>`;
+            logEl.scrollTop = logEl.scrollHeight;
+        }
+    </script>
+</body>
+</html>
