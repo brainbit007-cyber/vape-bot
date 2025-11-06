@@ -96,7 +96,7 @@
         }
 
         google.accounts.id.initialize({
-            client_id: 'YOUR_CLIENT_ID_HERE', // ← REPLACE THIS LINE WITH YOUR REAL CLIENT ID
+            client_id: '880035582857-eou1bdq7vdchhc3os8ijfg90uddka8ms.apps.googleusercontent.com', // ← REPLACE THIS LINE WITH YOUR REAL CLIENT ID
             callback: (resp) => {
                 accessToken = resp.credential;
                 const profile = JSON.parse(atob(resp.credential.split('.')[1]));
